@@ -1,53 +1,79 @@
-/**
- ***************************************************************************************************
- * 实验简介
- * 实验名称：汉字显示 实验
- * 实验平台：正点原子 精英F103开发板
- * 实验目的：学习汉字显示原理,掌握字库制作以及LCD显示汉字的方法
+# Experiment 36: Chinese Character Display (STM32F103)
 
- ***************************************************************************************************
- * 硬件资源及引脚分配
- * 1 LED灯
-     DS0（RED）     : LED0 - PB5
-     DS1（GREEN）   : LED1 - PE5
- * 2 独立按键
-     KEY0    - PE4
-     KEY1    - PE3
-     KEY_UP  - PA0  (程序中的宏名:WK_UP)
- * 3 串口1 (PA9/PA10连接在板载USB转串口芯片CH340上面)
- * 4 正点原子2.8/3.5/4.3/7/10寸TFTLCD模块(仅限MCU屏，16位8080并口驱动)
- * 5 SD卡,通过SDIO(SDIO_D0~D4(PC8~PC11),SDIO_SCK(PC12),SDIO_CMD(PD2))连接 
- * 6 norflash(SPI FLASH芯片,本例为W25QXX，连接在SPI2上)，这不是必须项目，本例为演示FATFS可以挂载多个磁盘及SPI可以虚拟为磁盘而增加
+This repository contains an STM32F103 demo project for LCD text rendering.
+The current demo in `User/main.c` draws three built-in 16x16 bitmap glyphs on a TFT LCD and refreshes the screen when `KEY0` is pressed.
 
- ***************************************************************************************************
- * 实验现象
- * 1 本实验开机的时候先检测norflash中是否已经存在字库，如果存在，则按次序显示汉字(三种字体都显示)。
-     如果没有，则检测SD卡和文件系统，并查找SYSTEM文件夹下的FONT文件夹，在该文件夹内查找UNIGBK.BIN、
-     GBK12.FON、GBK16.FON和GBK24.FON（这几个文件的由来，见STM32F103开发指南）。在检测到这些文件之后，
-     就开始更新字库，更新完毕才开始显示汉字。通过按按键KEY0，可以强制更新字库。
- * 2 LED0闪烁 ,提示程序运行。
+## 1. Project Overview
 
- ***************************************************************************************************
- * 注意事项
- * 1 电脑端串口调试助手波特率必须是115200
- * 2 请使用XCOM/SSCOM串口调试助手,其他串口助手可能控制DTR/RTS导致MCU复位/程序不运行
- * 3 串口输入字符串以回车换行结束
- * 4 请用USB线连接在USB_UART,找到USB转串口后测试本例程
- * 5 P3的PA9/PA10必须通过跳线帽连接在RXD/TXD上
- * 6 4.3寸和7寸屏需要比较大电流,USB供电可能不足,请用外部电源适配器(推荐外接12V 1A电源)
+- MCU platform: STM32F103 (ALIENTEK board)
+- Display: ALIENTEK TFT LCD module (8080 16-bit bus)
+- Toolchain: Keil MDK-ARM project provided
+- Core demo behavior:
+  - Initialize clock, UART, LCD, LED, and keys
+  - Clear LCD to white
+  - Draw custom 16x16 glyphs in red
+  - Show a label string in blue
+  - On `KEY0`, clear and redraw
 
- ***********************************************************************************************************
- * 公司名称：广州市星翼电子科技有限公司（正点原子）
- * 电话号码：020-38271790
- * 传真号码：020-36773971
- * 公司网址：www.alientek.com
- * 购买地址：zhengdianyuanzi.tmall.com
- * 技术论坛：http://www.openedv.com/forum.php
- * 最新资料：www.openedv.com/docs/index.html
- *
- * 在线视频：www.yuanzige.com
- * B 站视频：space.bilibili.com/394620890
- * 公 众 号：mp.weixin.qq.com/s/y--mG3qQT8gop0VRuER9bw
- * 抖    音：douyin.com/user/MS4wLjABAAAAi5E95JUBpqsW5kgMEaagtIITIl15hAJvMO8vQMV1tT6PEsw-V5HbkNLlLMkFf1Bd
- ***********************************************************************************************************
- */
+## 2. Folder Structure (Main Parts)
+
+- `User/`
+  - `main.c`: Demo entry and custom glyph rendering logic
+- `Drivers/`
+  - `BSP/`: Board support drivers (LCD, KEY, LED, SPI, SDIO, NORFLASH)
+  - `STM32F1xx_HAL_Driver/`: STM32 HAL driver source
+  - `CMSIS/`: ARM and STM32 core headers
+  - `SYSTEM/`: system clock, delay, UART helpers
+- `Middlewares/`
+  - `FATFS/`: FATFS middleware sources
+  - `TEXT/`: text and font related helpers
+- `Projects/MDK-ARM/`
+  - `atk_f103.uvprojx`: Keil project file
+- `Output/`
+  - Build outputs (`.axf`, `.dep`, `.d`, etc.)
+
+## 3. Build And Flash (Keil MDK)
+
+1. Open `Projects/MDK-ARM/atk_f103.uvprojx` with Keil MDK-ARM.
+2. Select the target configuration (default target in project).
+3. Build the project (`F7`).
+4. Connect the board and download/flash (`Load` button).
+5. Reset the board to run.
+
+## 4. Runtime Behavior
+
+- LCD background is set to white.
+- Three custom glyphs are centered and drawn in red.
+- A title string is shown near the top-left.
+- Press `KEY0` to redraw the same content.
+
+## 5. How The Custom Glyph Works
+
+In `User/main.c`:
+
+- `g_chen_16`, `g_yi_16`, `g_tian_16` are 16x16 bitmap arrays.
+- Each glyph uses 32 bytes:
+  - 16 rows
+  - 2 bytes per row
+  - `1` bit = foreground color, `0` bit = background color
+- `draw_glyph_16(...)` scans each bit and draws each pixel using `lcd_draw_point(...)`.
+
+To add your own Chinese character:
+
+1. Convert your character to a 16x16 monochrome bitmap.
+2. Export row-major bit data (2 bytes per row).
+3. Add a new `static const uint8_t` array.
+4. Call `draw_glyph_16(...)` at the desired position.
+
+## 6. Serial Port (Optional)
+
+The project initializes UART at `115200` baud. You can open a serial assistant for debug output if needed.
+
+## 7. Notes
+
+- This repository also includes legacy text notes in `readme.txt`.
+- If Chinese comments in source files appear garbled, check your editor encoding settings.
+
+## 8. Credits
+
+Original framework and board support are based on ALIENTEK STM32F103 training materials.
